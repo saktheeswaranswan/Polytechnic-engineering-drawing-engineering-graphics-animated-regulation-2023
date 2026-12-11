@@ -1,0 +1,1462 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Unit IV: Orthographic Views Using CAD — 3D Animated Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .badge-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-weight: 700;
+      line-height: 1.22;
+      white-space: pre;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      will-change: transform, left, top;
+    }
+    /* Custom Range Slider Styling */
+    input[type="range"].unfold-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+    }
+    input[type="range"].unfold-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 36px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+    input[type="range"].unfold-slider::-moz-range-thumb {
+      width: 22px;
+      height: 36px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- WebGL 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Projected 3D Billboard Text Badges -->
+  <div id="labels-layer"></div>
+
+  <!-- Top Safe-Area HUD: Explanation Card & Stage Selector Pills (1..8) -->
+  <header class="fixed top-0 left-0 right-0 z-10 p-2.5 sm:p-4 pointer-events-none flex flex-col items-center">
+    <div class="w-full max-w-4xl flex flex-col gap-2 pointer-events-auto">
+      <!-- Explanation Card -->
+      <div class="bg-slate-800/90 backdrop-blur-md border border-slate-600/80 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h1 id="stage-title" class="text-sky-400 font-bold text-sm sm:text-base md:text-lg leading-tight">
+            STAGE 1/8: 4.1 Basics of Orthographic Projection
+          </h1>
+          <span class="hidden sm:inline-block text-[11px] font-medium text-slate-400 bg-slate-900/80 px-2 py-0.5 rounded-md border border-slate-700">
+            Drag to Rotate • Pinch/Scroll to Zoom
+          </span>
+        </div>
+        <p id="stage-desc" class="text-slate-200 text-xs sm:text-sm leading-snug">
+          Parallel rays of sight hit the 3D object. Animated dashed projectors meet V.P. at 90° to form the Front View. Tap NEXT &gt; or 1–8 above.
+        </p>
+      </div>
+
+      <!-- Direct Stage Selector Bar (1 to 8) -->
+      <div id="stage-pills" class="grid grid-cols-8 gap-1 sm:gap-1.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Right-Side Floating Camera Controls (+, -, 3D Reset) -->
+  <aside class="fixed right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-2 pointer-events-auto">
+    <button id="btn-zoom-in" aria-label="Zoom In"
+      class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-700/90 hover:bg-slate-600 active:scale-95 border border-slate-400/50 text-white font-bold text-lg shadow-lg flex items-center justify-center transition">
+      +
+    </button>
+    <button id="btn-zoom-out" aria-label="Zoom Out"
+      class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-700/90 hover:bg-slate-600 active:scale-95 border border-slate-400/50 text-white font-bold text-lg shadow-lg flex items-center justify-center transition">
+      −
+    </button>
+    <button id="btn-reset" aria-label="Reset 3D View"
+      class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-700/90 hover:bg-sky-600 active:scale-95 border border-sky-300/60 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-center transition">
+      3D
+    </button>
+  </aside>
+
+  <!-- Bottom Safe-Area Controls: Unfold 90° Row & Navigation Bar -->
+  <footer class="fixed bottom-0 left-0 right-0 z-10 p-2.5 sm:p-4 pb-3 sm:pb-4 pointer-events-none flex flex-col items-center">
+    <div class="w-full max-w-4xl flex flex-col gap-2 pointer-events-auto">
+
+      <!-- Unfold 90° Slider & Auto-Play Row (Stages 4, 5, 7, 8) -->
+      <div id="unfold-row" class="hidden flex items-center gap-2">
+        <div class="relative flex-1 h-10 sm:h-11 bg-slate-800/90 backdrop-blur-md border border-slate-500/80 rounded-xl overflow-hidden shadow-lg">
+          <div id="unfold-fill" class="absolute top-0.5 bottom-0.5 left-0.5 bg-sky-500/75 rounded-lg pointer-events-none transition-none" style="width: 0%;"></div>
+          <div id="unfold-label" class="absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-semibold text-white pointer-events-none drop-shadow">
+            Drag to Unfold Planes: 0°
+          </div>
+          <input id="unfold-slider" type="range" min="0" max="1" step="0.002" value="0" class="unfold-slider relative z-10" aria-label="Unfold Planes 0 to 90 degrees" />
+        </div>
+        <button id="btn-auto"
+          class="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-amber-700 hover:bg-amber-600 active:scale-95 border border-amber-300/50 text-white font-semibold text-xs sm:text-sm shadow-lg whitespace-nowrap transition">
+          Auto 90°
+        </button>
+      </div>
+
+      <!-- Bottom Navigation Bar (< PREV | Projectors: ON/OFF | NEXT >) -->
+      <div class="grid grid-cols-12 gap-2">
+        <button id="btn-prev"
+          class="col-span-3 h-11 sm:h-12 rounded-xl bg-slate-700/95 hover:bg-slate-600 active:scale-95 border border-slate-400/60 text-white font-bold text-xs sm:text-sm shadow-lg transition">
+          &lt; PREV
+        </button>
+        <button id="btn-projectors"
+          class="col-span-6 h-11 sm:h-12 rounded-xl bg-green-700/95 hover:bg-green-600 active:scale-95 border border-green-300/60 text-white font-bold text-xs sm:text-sm shadow-lg transition">
+          Projectors: ON
+        </button>
+        <button id="btn-next"
+          class="col-span-3 h-11 sm:h-12 rounded-xl bg-sky-600/95 hover:bg-sky-500 active:scale-95 border border-sky-300/70 text-white font-bold text-xs sm:text-sm shadow-lg transition">
+          NEXT &gt;
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ============================================================================
+    // UNIT - IV: ORTHOGRAPHIC VIEWS USING CAD (COMPLETE 3D ANIMATED GUIDE)
+    // Complete Three.js WebGL Port of All 8 Textbook Stages & Animations
+    // ============================================================================
+
+    const TOTAL_STAGES = 8;
+    let stage = 1;
+
+    // 3D Camera Orbit & Zoom State (Matches Processing P3D orientation)
+    let rotX = -0.40;
+    let rotY = 0.48;
+    let zoom = 1.0;
+
+    // 90-degree Plane Unfolding Animation State (0.0 = 3D planes, 1.0 = flat 2D sheet)
+    let unfold = 0.0;
+    let targetUnfold = 0.0;
+    let autoUnfold = false;
+    let autoTimer = 0.0;
+
+    // Continuous 3D Projection Pulse Animation (0.0 -> 1.0 loop)
+    let projPulse = 0.0;
+
+    // Toggles
+    let showProjectors = true;
+    let showRays = true;
+
+    // Three.js Core Objects
+    let scene, camera, renderer, rootGroup, stageGroup;
+    const labelsLayer = document.getElementById('labels-layer');
+    let activeBadges = [];
+
+    // Dynamic Animation References inside current stage
+    let dynamicPulseDots = [];
+    let dynamicHPGroup = null;
+    let dynamicAVPGroup = null;
+    let dynamicObjMeshes = [];
+    let dynamicProjectors3DGroup = null;
+    let dynamicProjectorsHPGroup = null;
+    let dynamicProjectors2DGroup = null;
+
+    // Stage Metadata (Exact textbook explanations)
+    const STAGE_META = {
+      1: {
+        title: "4.1 Basics of Orthographic Projection",
+        desc: "Parallel rays of sight hit the 3D object. Animated dashed projectors meet V.P. at 90° to form the Front View. Tap NEXT > or 1–8 above."
+      },
+      2: {
+        title: "4.2 Principal Planes (V.P., H.P., A.V.P.)",
+        desc: "V.P. (Vertical Plane) and H.P. (Horizontal Plane) meet at 90° along Reference Line X-Y. A.V.P. is perpendicular to both V.P. and H.P."
+      },
+      3: {
+        title: "4.3 The Four Quadrants",
+        desc: "Extending V.P. and H.P. creates 4 Quadrants. Observer always views from in front of V.P. and above H.P. (1st: Above HP, In front of VP)."
+      },
+      4: {
+        title: "4.4(a) First Angle Projection (3D Inverted-L)",
+        desc: "1st Angle (1st Quadrant): 3D Inverted-L block sits in front of opaque V.P. Unfold 90°: Top View goes BELOW Front View; Left Side View RIGHT."
+      },
+      5: {
+        title: "4.4(b) Third Angle Projection (3D Inverted-L)",
+        desc: "3rd Angle (3rd Quadrant): 3D Inverted-L block sits behind transparent V.P. & below H.P. Unfold 90°: Top View goes ABOVE Front View; Left Side View LEFT."
+      },
+      6: {
+        title: "4.5 BIS Projection Symbols",
+        desc: "BIS Symbols use a horizontal cone frustum. Left: 1st Angle (frustum left, circles right). Right: 3rd Angle (circles left, frustum right)."
+      },
+      7: {
+        title: "4.7 Front & Top Views (3D Inverted-T ⊥)",
+        desc: "3D Inverted-T (⊥) Block: Front View (⊥) projects onto V.P. and Top View onto H.P., then H.P. unfolds 90° downward around Reference Line X-Y."
+      },
+      8: {
+        title: "4.7 Complete 3-View Projection (3D Inverted-T ⊥)",
+        desc: "Complete 3-View System (3D Inverted-T ⊥): H.P. unfolds 90° down and A.V.P. unfolds 90° right, aligning Left Side View via 45° miter lines."
+      }
+    };
+
+    function hasUnfoldFeature(s) {
+      return (s === 4 || s === 5 || s === 7 || s === 8);
+    }
+
+    // ============================================================================
+    // INITIALIZE THREE.JS SCENE, LIGHTING & UI
+    // ============================================================================
+    function init() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a); // Engineering blueprint slate
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2000);
+      camera.position.set(0, 0, 390);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.sortObjects = true;
+      container.appendChild(renderer.domElement);
+
+      // Balanced 3D Studio Lighting so every face has clear shading
+      const ambient = new THREE.AmbientLight(0x8892a4, 0.85);
+      scene.add(ambient);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.78);
+      dirLight1.position.set(-140, 210, 220);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0x94a3b8, 0.42);
+      dirLight2.position.set(180, -150, 160);
+      scene.add(dirLight2);
+
+      // Root group handles user orbit & responsive viewport scale
+      rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      stageGroup = new THREE.Group();
+      rootGroup.add(stageGroup);
+
+      buildStagePills();
+      bindUIEvents();
+      bindPointerGestures(renderer.domElement);
+      updateCameraScale();
+      switchToStage(1);
+
+      window.addEventListener('resize', onWindowResize);
+      requestAnimationFrame(animate);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateCameraScale();
+    }
+
+    function updateCameraScale() {
+      // Responsive portrait/landscape fit so 3D planes never clip under top/bottom HUD
+      const minDim = Math.min(window.innerWidth / 290, window.innerHeight / 470);
+      const s = THREE.MathUtils.clamp(minDim, 0.65, 1.45) * zoom;
+      rootGroup.scale.set(s, s, s);
+      // Slight vertical offset to center comfortably between top & bottom HUD bars
+      rootGroup.position.set(0, -6, 0);
+    }
+
+    // ============================================================================
+    // COORDINATE SYSTEM CONVERTER: Processing P3D (Y-down) -> Three.js (Y-up)
+    // ============================================================================
+    function toThree(x, y, z) {
+      return new THREE.Vector3(x, -y, z);
+    }
+
+    function clearStage() {
+      while (stageGroup.children.length > 0) {
+        const obj = stageGroup.children[0];
+        stageGroup.remove(obj);
+      }
+      labelsLayer.innerHTML = '';
+      activeBadges = [];
+      dynamicPulseDots = [];
+      dynamicHPGroup = null;
+      dynamicAVPGroup = null;
+      dynamicObjMeshes = [];
+      dynamicProjectors3DGroup = null;
+      dynamicProjectorsHPGroup = null;
+      dynamicProjectors2DGroup = null;
+    }
+
+    // ============================================================================
+    // 3D GEOMETRY BUILDERS (Planes, Boxes, Polygons, Dashed Projectors, Badges)
+    // ============================================================================
+    function createPlaneQuad(p1, p2, p3, p4, fillHex, opacity, borderHex, renderOrder = 1) {
+      const grp = new THREE.Group();
+      const geom = new THREE.BufferGeometry();
+      const v1 = toThree(...p1), v2 = toThree(...p2), v3 = toThree(...p3), v4 = toThree(...p4);
+
+      const vertices = new Float32Array([
+        v1.x, v1.y, v1.z,
+        v2.x, v2.y, v2.z,
+        v3.x, v3.y, v3.z,
+        v1.x, v1.y, v1.z,
+        v3.x, v3.y, v3.z,
+        v4.x, v4.y, v4.z
+      ]);
+      geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+      geom.computeVertexNormals();
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: fillHex,
+        transparent: true,
+        opacity: opacity,
+        side: THREE.DoubleSide,
+        depthWrite: opacity > 0.75
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.renderOrder = renderOrder;
+      grp.add(mesh);
+
+      // Crisp Plane Border
+      const borderPts = [v1, v2, v3, v4, v1];
+      const borderGeom = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({ color: borderHex, linewidth: 2 });
+      const borderLine = new THREE.Line(borderGeom, borderMat);
+      borderLine.renderOrder = renderOrder + 1;
+      grp.add(borderLine);
+
+      return grp;
+    }
+
+    function createBoxPart(x1, y1, z1, x2, y2, z2, fillHex, opacity = 1.0) {
+      const grp = new THREE.Group();
+      const w = Math.abs(x2 - x1);
+      const h = Math.abs(y2 - y1);
+      const d = Math.abs(z2 - z1);
+      const cx = (x1 + x2) * 0.5;
+      const cy = -(y1 + y2) * 0.5;
+      const cz = (z1 + z2) * 0.5;
+
+      const geom = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshLambertMaterial({
+        color: fillHex,
+        transparent: opacity < 0.99,
+        opacity: opacity
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.set(cx, cy, cz);
+      grp.add(mesh);
+
+      // Dark crisp edges for CAD engineering clarity
+      const edges = new THREE.EdgesGeometry(geom);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0x0f172a,
+        transparent: opacity < 0.99,
+        opacity: opacity
+      });
+      const wire = new THREE.LineSegments(edges, lineMat);
+      wire.position.set(cx, cy, cz);
+      grp.add(wire);
+
+      grp.userData.materials = [mat, lineMat];
+      return grp;
+    }
+
+    function createPolygon2D(pts3D, fillHex, opacity = 0.92, extraLines = []) {
+      const grp = new THREE.Group();
+      const vecs = pts3D.map(p => toThree(p[0], p[1], p[2]));
+
+      // Triangulate fan/ear-clipping for simple convex/L/T polygons
+      const geom = new THREE.BufferGeometry();
+      const tris = [];
+      // Build shape in 2D local basis to support concave L and T silhouettes accurately
+      const origin = vecs[0].clone();
+      const u = vecs[1].clone().sub(origin).normalize();
+      const normal = new THREE.Vector3().subVectors(vecs[1], origin).cross(new THREE.Vector3().subVectors(vecs[2], origin)).normalize();
+      if (normal.lengthSq() < 0.001) {
+        // Fallback if first 3 points collinear
+        for (let k = 2; k < vecs.length; k++) {
+          const nTest = new THREE.Vector3().subVectors(vecs[1], origin).cross(new THREE.Vector3().subVectors(vecs[k], origin));
+          if (nTest.lengthSq() > 0.001) { normal.copy(nTest).normalize(); break; }
+        }
+      }
+      const v = new THREE.Vector3().crossVectors(normal, u).normalize();
+
+      const shape = new THREE.Shape();
+      vecs.forEach((pt, idx) => {
+        const rel = pt.clone().sub(origin);
+        const px = rel.dot(u);
+        const py = rel.dot(v);
+        if (idx === 0) shape.moveTo(px, py);
+        else shape.lineTo(px, py);
+      });
+      shape.closePath();
+
+      const shapeGeom = new THREE.ShapeGeometry(shape);
+      const posAttr = shapeGeom.attributes.position;
+      const worldVerts = new Float32Array(posAttr.count * 3);
+      for (let i = 0; i < posAttr.count; i++) {
+        const sx = posAttr.getX(i);
+        const sy = posAttr.getY(i);
+        const wp = origin.clone().addScaledVector(u, sx).addScaledVector(v, sy);
+        worldVerts[i * 3] = wp.x;
+        worldVerts[i * 3 + 1] = wp.y;
+        worldVerts[i * 3 + 2] = wp.z;
+      }
+      geom.setAttribute('position', new THREE.BufferAttribute(worldVerts, 3));
+      if (shapeGeom.index) geom.setIndex(shapeGeom.index);
+      geom.computeVertexNormals();
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: fillHex,
+        transparent: true,
+        opacity: opacity,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.renderOrder = 4;
+      grp.add(mesh);
+
+      // Outline loop
+      const loopPts = [...vecs, vecs[0]];
+      const lineGeom = new THREE.BufferGeometry().setFromPoints(loopPts);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 2 });
+      const outline = new THREE.Line(lineGeom, lineMat);
+      outline.renderOrder = 5;
+      grp.add(outline);
+
+      // Internal crease/step lines
+      extraLines.forEach(pair => {
+        const lGeom = new THREE.BufferGeometry().setFromPoints([
+          toThree(...pair[0]),
+          toThree(...pair[1])
+        ]);
+        const lMesh = new THREE.Line(lGeom, lineMat);
+        lMesh.renderOrder = 5;
+        grp.add(lMesh);
+      });
+
+      return grp;
+    }
+
+    function createSolidLine(p1, p2, colorHex) {
+      const geom = new THREE.BufferGeometry().setFromPoints([toThree(...p1), toThree(...p2)]);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 });
+      const line = new THREE.Line(geom, mat);
+      line.renderOrder = 6;
+      return line;
+    }
+
+    function createDashedLine(p1, p2, colorHex, dashSize = 3.5, gapSize = 2.8) {
+      const geom = new THREE.BufferGeometry().setFromPoints([toThree(...p1), toThree(...p2)]);
+      const mat = new THREE.LineDashedMaterial({
+        color: colorHex,
+        dashSize: dashSize,
+        gapSize: gapSize,
+        transparent: true,
+        opacity: 0.92
+      });
+      const line = new THREE.Line(geom, mat);
+      line.computeLineDistances();
+      line.renderOrder = 6;
+      return line;
+    }
+
+    function createAnimatedProjector(p1, p2, colorHex) {
+      const grp = new THREE.Group();
+      grp.add(createDashedLine(p1, p2, colorHex, 4, 3));
+
+      const dotGeom = new THREE.SphereGeometry(2.1, 12, 12);
+      const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      const dot = new THREE.Mesh(dotGeom, dotMat);
+      dot.renderOrder = 7;
+      grp.add(dot);
+
+      dynamicPulseDots.push({
+        mesh: dot,
+        start: toThree(...p1),
+        end: toThree(...p2)
+      });
+      return grp;
+    }
+
+    function createArrow3D(p1, p2, colorHex, withPulse = false) {
+      const grp = new THREE.Group();
+      const v1 = toThree(...p1);
+      const v2 = toThree(...p2);
+      const dir = new THREE.Vector3().subVectors(v2, v1);
+      const len = dir.length();
+      if (len < 0.5) return grp;
+      dir.normalize();
+
+      const shaftGeom = new THREE.BufferGeometry().setFromPoints([v1, v2]);
+      const shaftMat = new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 });
+      grp.add(new THREE.Line(shaftGeom, shaftMat));
+
+      const coneGeom = new THREE.ConeGeometry(3.2, 8.0, 12);
+      const coneMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      const cone = new THREE.Mesh(coneGeom, coneMat);
+      cone.position.copy(v2).addScaledVector(dir, -4.0);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      grp.add(cone);
+
+      if (withPulse) {
+        const dotGeom = new THREE.SphereGeometry(2.2, 12, 12);
+        const dotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const dot = new THREE.Mesh(dotGeom, dotMat);
+        grp.add(dot);
+        dynamicPulseDots.push({ mesh: dot, start: v1, end: v2 });
+      }
+      return grp;
+    }
+
+    function addBadge3D(text, x, y, z, colorCss, fontSizePx = 11, parent = stageGroup) {
+      const el = document.createElement('div');
+      el.className = 'badge-3d';
+      el.textContent = text;
+      el.style.color = colorCss;
+      el.style.fontSize = `${fontSizePx}px`;
+      labelsLayer.appendChild(el);
+
+      const anchor = new THREE.Object3D();
+      anchor.position.copy(toThree(x, y, z));
+      parent.add(anchor);
+
+      activeBadges.push({ el, anchor });
+      return el;
+    }
+
+    // ============================================================================
+    // STAGE 1: SEC 4.1 BASICS OF ORTHOGRAPHIC PROJECTION (FIG. 4.1)
+    // ============================================================================
+    function buildStage1_Basics() {
+      const vpZ = -34;
+      stageGroup.add(createPlaneQuad(
+        [-84, -82, vpZ], [84, -82, vpZ], [84, 52, vpZ], [-84, 52, vpZ],
+        0xfef9c3, 0.88, 0xeab308, 1
+      ));
+      addBadge3D("V.P. (Plane)", 52, -70, vpZ + 2, "#fef08a", 11);
+
+      // 3D Inverted-T Object in front of V.P. (z from 18 to 50)
+      stageGroup.add(createBoxPart(-48, 6, 18, 48, 28, 50, 0xc084fc));
+      stageGroup.add(createBoxPart(-16, -38, 18, 16, 6, 50, 0xc084fc));
+      addBadge3D("3D Object", 0, 40, 34, "#e9d5ff", 11);
+
+      const pts = [
+        [-48, 28], [48, 28], [48, 6], [16, 6],
+        [16, -38], [-16, -38], [-16, 6], [-48, 6]
+      ];
+
+      // Projected 2D Inverted-T Shape on V.P.
+      const projPts = pts.map(p => [p[0], p[1], vpZ + 1.5]);
+      stageGroup.add(createPolygon2D(projPts, 0x60a5fa, 0.92));
+      addBadge3D("Projection", -46, -68, vpZ + 2, "#93c5fd", 11);
+
+      // Animated Perpendicular Projectors from Object to V.P.
+      const projGrp = new THREE.Group();
+      pts.forEach(p => {
+        projGrp.add(createAnimatedProjector([p[0], p[1], 18], [p[0], p[1], vpZ], 0x38bdf8));
+        projGrp.add(createDashedLine([p[0], p[1], 50], [p[0], p[1], 18], 0x38bdf8, 3, 3));
+      });
+      stageGroup.add(projGrp);
+      dynamicProjectors3DGroup = projGrp;
+      addBadge3D("Projectors (90°)", -58, -48, -6, "#7dd3fc", 10.5);
+
+      // Animated Parallel Rays of Sight from Observer
+      const rays = [[-32, 17], [0, -18], [32, 17], [0, 17]];
+      rays.forEach(r => {
+        stageGroup.add(createArrow3D([r[0], r[1], 92], [r[0], r[1], 55], 0x4ade80, true));
+      });
+      addBadge3D("OBSERVER (Rays)", 0, -34, 96, "#4ade80", 11);
+    }
+
+    // ============================================================================
+    // STAGE 2: SEC 4.2 PLANES OF PROJECTION (FIG. 4.2)
+    // ============================================================================
+    function buildStage2_Planes() {
+      const W = 74, H = 74, D = 74;
+
+      // V.P. (Vertical Plane)
+      stageGroup.add(createPlaneQuad(
+        [-W, -H, -D * 0.35], [W, -H, -D * 0.35], [W, 0, -D * 0.35], [-W, 0, -D * 0.35],
+        0xfef08a, 0.86, 0xeab308, 1
+      ));
+      addBadge3D("V.P. (Vertical Plane)", -14, -H + 16, -D * 0.35 + 3, "#fef08a", 11);
+
+      // H.P. (Horizontal Plane)
+      stageGroup.add(createPlaneQuad(
+        [-W, 0, -D * 0.35], [W, 0, -D * 0.35], [W, 0, D * 0.65], [-W, 0, D * 0.65],
+        0xbae6fd, 0.86, 0x0284c7, 1
+      ));
+      addBadge3D("H.P. (Horizontal Plane)", -8, -4, D * 0.46, "#7dd3fc", 11);
+
+      // A.V.P. (Side Plane)
+      stageGroup.add(createPlaneQuad(
+        [W, -H, -D * 0.35], [W, -H, D * 0.65], [W, 0, D * 0.65], [W, 0, -D * 0.35],
+        0xbbf7d0, 0.86, 0x16a34a, 1
+      ));
+      addBadge3D("A.V.P. (Side Plane)", W - 3, -H + 22, D * 0.15, "#86efac", 11);
+
+      // Reference Line X - Y
+      stageGroup.add(createSolidLine([-W - 14, 0, -D * 0.35], [W + 14, 0, -D * 0.35], 0xf43f5e));
+      addBadge3D("X", -W - 22, 0, -D * 0.35, "#fb7185", 13);
+      addBadge3D("Y", W + 22, 0, -D * 0.35, "#fb7185", 13);
+      addBadge3D("Reference Line (X - Y)", 0, 14, -D * 0.35 + 4, "#fb7185", 11);
+
+      // 90-degree corner marker
+      stageGroup.add(createSolidLine([-W + 12, -12, -D * 0.35], [-W + 12, -12, -D * 0.35 + 12], 0xffffff));
+      stageGroup.add(createSolidLine([-W + 12, -12, -D * 0.35 + 12], [-W + 12, 0, -D * 0.35 + 12], 0xffffff));
+      addBadge3D("90°", -W + 24, -10, -D * 0.35 + 10, "#ffffff", 11);
+    }
+
+    // ============================================================================
+    // STAGE 3: SEC 4.3 THE FOUR QUADRANTS (FIG. 4.3)
+    // ============================================================================
+    function buildStage3_FourQuadrants() {
+      const S = 74;
+
+      stageGroup.add(createPlaneQuad(
+        [-S, -S, 0], [S, -S, 0], [S, S, 0], [-S, S, 0],
+        0xfef08a, 0.68, 0xeab308, 1
+      ));
+      stageGroup.add(createPlaneQuad(
+        [-S, 0, -S], [S, 0, -S], [S, 0, S], [-S, 0, S],
+        0x7dd3fc, 0.68, 0x0ea5e9, 2
+      ));
+
+      stageGroup.add(createSolidLine([-S - 14, 0, 0], [S + 14, 0, 0], 0xf43f5e));
+      addBadge3D("X", -S - 22, 0, 0, "#fb7185", 13);
+      addBadge3D("Y", S + 22, 0, 0, "#fb7185", 13);
+
+      addBadge3D("1st Quadrant\n(Above HP, Front of VP)", 0, -40, 42, "#4ade80", 10.5);
+      addBadge3D("2nd Quadrant\n(Above HP, Behind VP)", 0, -40, -42, "#facc15", 10.5);
+      addBadge3D("3rd Quadrant\n(Below HP, Behind VP)", 0, 40, -42, "#38bdf8", 10.5);
+      addBadge3D("4th Quadrant\n(Below HP, Front of VP)", 0, 40, 42, "#f472b6", 10.5);
+
+      stageGroup.add(createArrow3D([0, -30, 108], [0, -30, 76], 0x4ade80, true));
+      addBadge3D("OBSERVER", 0, -44, 108, "#4ade80", 11);
+    }
+
+    // ============================================================================
+    // STAGE 4: SEC 4.4(a) FIRST ANGLE PROJECTION (FIG. 4.4a)
+    // 3D INVERTED-L STEPPED BLOCK in 1st Quadrant (Above HP, In Front of V.P.)
+    // ============================================================================
+    function buildStage4_FirstAngle3D() {
+      const xLeft = -82, xHinge = 28, H = 86, D = 78, avpW = 78;
+
+      // 1. V.P. (Opaque Vertical Plane)
+      stageGroup.add(createPlaneQuad(
+        [xLeft, -H, 0], [xHinge, -H, 0], [xHinge, 0, 0], [xLeft, 0, 0],
+        0xfef9c3, 0.92, 0xeab308, 1
+      ));
+      addBadge3D("V.P.", xLeft + 14, -H + 10, 2.5, "#fef08a", 11);
+
+      // X - Y Reference Line
+      stageGroup.add(createSolidLine([xLeft - 12, 0, 0], [xHinge + avpW + 8, 0, 0], 0xf43f5e));
+      addBadge3D("X", xLeft - 20, 0, 0, "#fb7185", 13);
+      addBadge3D("Y", xHinge + avpW + 15, 0, 0, "#fb7185", 13);
+
+      // 3D Inverted-L Stepped Block in 1st Quadrant
+      const b1 = createBoxPart(-64, -30, 38, -20, -12, 62, 0xc084fc);
+      const b2 = createBoxPart(-20, -30, 16, 16, -12, 62, 0xc084fc);
+      const b3 = createBoxPart(-20, -68, 16, 16, -30, 38, 0xc084fc);
+      stageGroup.add(b1, b2, b3);
+      dynamicObjMeshes.push(b1, b2, b3);
+
+      // Front View on V.P. (z = 1.5)
+      stageGroup.add(createPolygon2D([
+        [-64, -12, 1.5], [16, -12, 1.5], [16, -68, 1.5],
+        [-20, -68, 1.5], [-20, -30, 1.5], [-64, -30, 1.5]
+      ], 0x60a5fa, 0.92, [[[-20, -30, 1.5], [16, -30, 1.5]]]));
+      addBadge3D("FRONT VIEW", -24, -78, 2.5, "#93c5fd", 10.5);
+
+      // Animated 3D Projectors to V.P. and A.V.P.
+      const p3d = new THREE.Group();
+      [
+        [[-64, -12, 38], [-64, -12, 0]],
+        [[-64, -30, 38], [-64, -30, 0]],
+        [[-20, -68, 16], [-20, -68, 0]],
+        [[16, -68, 16], [16, -68, 0]],
+        [[16, -12, 16], [16, -12, 0]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0x38bdf8)));
+
+      [
+        [[16, -68, 16], [xHinge, -68, 16]],
+        [[16, -30, 62], [xHinge, -30, 62]],
+        [[16, -12, 62], [xHinge, -12, 62]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0xfacc15)));
+      stageGroup.add(p3d);
+      dynamicProjectors3DGroup = p3d;
+
+      // 2. Rotating H.P. (Rotates 90° DOWNWARD around X-Y)
+      const hpGrp = new THREE.Group();
+      hpGrp.add(createPlaneQuad(
+        [xLeft, 0, 0], [xHinge, 0, 0], [xHinge, 0, D], [xLeft, 0, D],
+        0xbae6fd, 0.92, 0x0284c7, 1
+      ));
+      addBadge3D("H.P.", xHinge - 14, -3, D - 10, "#7dd3fc", 11, hpGrp);
+
+      // Top View on H.P. (y = -1.5)
+      hpGrp.add(createPolygon2D([
+        [-64, -1.5, 38], [-20, -1.5, 38], [-20, -1.5, 16],
+        [16, -1.5, 16], [16, -1.5, 62], [-64, -1.5, 62]
+      ], 0x34d399, 0.92, [
+        [[-20, -1.5, 38], [16, -1.5, 38]],
+        [[-20, -1.5, 38], [-20, -1.5, 62]]
+      ]));
+      addBadge3D("TOP VIEW", -26, -3, 71, "#6ee7b7", 10.5, hpGrp);
+
+      const pHP = new THREE.Group();
+      [
+        [[-64, -12, 38], [-64, 0, 38]],
+        [[-64, -12, 62], [-64, 0, 62]],
+        [[16, -12, 16], [16, 0, 16]],
+        [[16, -12, 62], [16, 0, 62]]
+      ].forEach(pair => pHP.add(createAnimatedProjector(pair[0], pair[1], 0x4ade80)));
+      hpGrp.add(pHP);
+      dynamicProjectorsHPGroup = pHP;
+
+      stageGroup.add(hpGrp);
+      dynamicHPGroup = hpGrp;
+
+      // 3. Rotating A.V.P. (Hinged at x = xHinge; rotates 90° RIGHT to lie flat with V.P.)
+      const avpGrp = new THREE.Group();
+      avpGrp.position.set(xHinge, 0, 0);
+      avpGrp.add(createPlaneQuad(
+        [0, -H, 0], [0, -H, avpW], [0, 0, avpW], [0, 0, 0],
+        0xbbf7d0, 0.92, 0x16a34a, 1
+      ));
+      addBadge3D("A.V.P.", -2, -H + 10, avpW - 16, "#86efac", 11, avpGrp);
+
+      // Left Side View on A.V.P. (x = -1.5)
+      avpGrp.add(createPolygon2D([
+        [-1.5, -12, 16], [-1.5, -12, 62], [-1.5, -30, 62],
+        [-1.5, -30, 38], [-1.5, -68, 38], [-1.5, -68, 16]
+      ], 0xfbbf24, 0.92, [[[-1.5, -30, 16], [-1.5, -30, 38]]]));
+      addBadge3D("LEFT SIDE VIEW", -2, -77, 38, "#fde047", 10, avpGrp);
+
+      stageGroup.add(avpGrp);
+      dynamicAVPGroup = avpGrp;
+
+      // 4. Complete 2D Orthographic Alignment & 45° Miter Transfer Lines (Shown when Unfolded)
+      const p2d = new THREE.Group();
+      p2d.add(createDashedLine([-64, -12, 1.8], [-64, 38, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([-20, -12, 1.8], [-20, 16, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([16, -12, 1.8], [16, 16, 1.8], 0xf43f5e));
+
+      p2d.add(createDashedLine([16, -68, 1.8], [xHinge + 16, -68, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([16, -30, 1.8], [xHinge + 16, -30, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([16, -12, 1.8], [xHinge + 16, -12, 1.8], 0xf43f5e));
+
+      p2d.add(createDashedLine([xHinge, 0, 1.8], [xHinge + 70, 70, 1.8], 0xfacc15, 4, 3));
+      [16, 38, 62].forEach(dv => {
+        p2d.add(createDashedLine([16, dv, 1.8], [xHinge + dv, dv, 1.8], 0xfacc15));
+        p2d.add(createDashedLine([xHinge + dv, dv, 1.8], [xHinge + dv, -12, 1.8], 0xfacc15));
+      });
+      stageGroup.add(p2d);
+      dynamicProjectors2DGroup = p2d;
+    }
+
+    // ============================================================================
+    // STAGE 5: SEC 4.4(b) THIRD ANGLE PROJECTION (FIG. 4.4b)
+    // 3D INVERTED-L STEPPED BLOCK in 3rd Quadrant (Below HP, Behind Transparent VP)
+    // ============================================================================
+    function buildStage5_ThirdAngle3D() {
+      const xHinge = -28, xRight = 82, H = 86, D = 78, avpW = 78;
+
+      // 3D Inverted-L Stepped Block (3rd Quadrant: below H.P., behind V.P.)
+      const b1 = createBoxPart(20, 48, -62, 64, 66, -38, 0xf472b6);
+      const b2 = createBoxPart(-16, 48, -62, 20, 66, -16, 0xf472b6);
+      const b3 = createBoxPart(-16, 10, -38, 20, 48, -16, 0xf472b6);
+      stageGroup.add(b1, b2, b3);
+      dynamicObjMeshes.push(b1, b2, b3);
+
+      // Animated 3D Projectors
+      const p3d = new THREE.Group();
+      [
+        [[-16, 10, -16], [-16, 10, 0]],
+        [[20, 10, -16], [20, 10, 0]],
+        [[64, 48, -38], [64, 48, 0]],
+        [[64, 66, -38], [64, 66, 0]],
+        [[-16, 66, -16], [-16, 66, 0]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0x38bdf8)));
+
+      [
+        [[-16, 10, -16], [xHinge, 10, -16]],
+        [[-16, 48, -62], [xHinge, 48, -62]],
+        [[-16, 66, -62], [xHinge, 66, -62]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0xfacc15)));
+      stageGroup.add(p3d);
+      dynamicProjectors3DGroup = p3d;
+
+      // Front View on V.P. (z = 1.5)
+      stageGroup.add(createPolygon2D([
+        [-16, 66, 1.5], [64, 66, 1.5], [64, 48, 1.5],
+        [20, 48, 1.5], [20, 10, 1.5], [-16, 10, 1.5]
+      ], 0x60a5fa, 0.88, [[[-16, 48, 1.5], [20, 48, 1.5]]]));
+
+      // Translucent V.P. (Transparent Vertical Plane)
+      stageGroup.add(createPlaneQuad(
+        [xHinge, 0, 0], [xRight, 0, 0], [xRight, H, 0], [xHinge, H, 0],
+        0xfef9c3, 0.34, 0xeab308, 2
+      ));
+
+      // Rotating H.P. (Extends along -Z; rotateX(-ang) swings it 90° UPWARD above X-Y)
+      const hpGrp = new THREE.Group();
+      hpGrp.add(createPolygon2D([
+        [-16, -1.5, -16], [20, -1.5, -16], [20, -1.5, -38],
+        [64, -1.5, -38], [64, -1.5, -62], [-16, -1.5, -62]
+      ], 0x34d399, 0.88, [
+        [[-16, -1.5, -38], [20, -1.5, -38]],
+        [[20, -1.5, -38], [20, -1.5, -62]]
+      ]));
+      hpGrp.add(createPlaneQuad(
+        [xHinge, 0, -D], [xRight, 0, -D], [xRight, 0, 0], [xHinge, 0, 0],
+        0xbae6fd, 0.36, 0x0284c7, 2
+      ));
+      addBadge3D("H.P.", xRight - 14, -3, -D + 10, "#7dd3fc", 11, hpGrp);
+      addBadge3D("TOP VIEW", 24, -3, -69, "#6ee7b7", 10.5, hpGrp);
+
+      const pHP = new THREE.Group();
+      [
+        [[-16, 10, -16], [-16, 0, -16]],
+        [[20, 10, -16], [20, 0, -16]],
+        [[64, 48, -38], [64, 0, -38]],
+        [[64, 48, -62], [64, 0, -62]]
+      ].forEach(pair => pHP.add(createAnimatedProjector(pair[0], pair[1], 0x4ade80)));
+      hpGrp.add(pHP);
+      dynamicProjectorsHPGroup = pHP;
+
+      stageGroup.add(hpGrp);
+      dynamicHPGroup = hpGrp;
+
+      // Rotating A.V.P. (Hinged at x = xHinge; rotates 90° LEFT to lie flat with V.P.)
+      const avpGrp = new THREE.Group();
+      avpGrp.position.set(xHinge, 0, 0);
+      avpGrp.add(createPolygon2D([
+        [-1.5, 66, -16], [-1.5, 66, -62], [-1.5, 48, -62],
+        [-1.5, 48, -38], [-1.5, 10, -38], [-1.5, 10, -16]
+      ], 0xfbbf24, 0.88, [[[-1.5, 48, -16], [-1.5, 48, -38]]]));
+      avpGrp.add(createPlaneQuad(
+        [0, 0, -avpW], [0, 0, 0], [0, H, 0], [0, H, -avpW],
+        0xbbf7d0, 0.36, 0x16a34a, 2
+      ));
+      addBadge3D("A.V.P.", -2, H - 10, -avpW + 16, "#86efac", 11, avpGrp);
+      addBadge3D("LEFT SIDE VIEW", -2, 77, -38, "#fde047", 10, avpGrp);
+
+      stageGroup.add(avpGrp);
+      dynamicAVPGroup = avpGrp;
+
+      // Reference Line X - Y & View Badges
+      stageGroup.add(createSolidLine([xHinge - avpW - 8, 0, 0], [xRight + 12, 0, 0], 0xf43f5e));
+      addBadge3D("X", xHinge - avpW - 15, 0, 0, "#fb7185", 13);
+      addBadge3D("Y", xRight + 20, 0, 0, "#fb7185", 13);
+      addBadge3D("V.P. (Transparent)", xRight - 28, H + 9, 2.5, "#fde047", 10.5);
+      addBadge3D("FRONT VIEW", 24, 76, 2.5, "#93c5fd", 10.5);
+
+      // 2D Alignment & 45° Miter Transfer Lines when Unfolded
+      const p2d = new THREE.Group();
+      p2d.add(createDashedLine([-16, -16, 1.8], [-16, 10, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([20, -16, 1.8], [20, 10, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([64, -38, 1.8], [64, 48, 1.8], 0xf43f5e));
+
+      p2d.add(createDashedLine([xHinge - 16, 10, 1.8], [-16, 10, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([xHinge - 16, 48, 1.8], [-16, 48, 1.8], 0xf43f5e));
+      p2d.add(createDashedLine([xHinge - 16, 66, 1.8], [-16, 66, 1.8], 0xf43f5e));
+
+      p2d.add(createDashedLine([xHinge, 0, 1.8], [xHinge - 70, -70, 1.8], 0xfacc15, 4, 3));
+      [16, 38, 62].forEach(dv => {
+        p2d.add(createDashedLine([-16, -dv, 1.8], [xHinge - dv, -dv, 1.8], 0xfacc15));
+        p2d.add(createDashedLine([xHinge - dv, -dv, 1.8], [xHinge - dv, 10, 1.8], 0xfacc15));
+      });
+      stageGroup.add(p2d);
+      dynamicProjectors2DGroup = p2d;
+    }
+
+    // ============================================================================
+    // STAGE 6: SEC 4.5 BIS SYMBOLS OF ORTHOGRAPHIC PROJECTION (FIG. 4.5)
+    // ============================================================================
+    function buildStage6_BISSymbols() {
+      addBadge3D("FIRST ANGLE (BIS)", -58, -62, 0, "#facc15", 11.5);
+      stageGroup.add(create3DFrustum(-74, -16, 0, 22, 11, 30, 0xfacc15));
+      stageGroup.add(createBISSymbol2D(-74, 34, 0, true));
+      addBadge3D("Frustum Left | Circles Right", -58, 64, 0, "#cbd5e1", 10);
+
+      stageGroup.add(createSolidLine([0, -68, 0], [0, 72, 0], 0x64748b));
+
+      addBadge3D("THIRD ANGLE (BIS)", 58, -62, 0, "#38bdf8", 11.5);
+      stageGroup.add(create3DFrustum(42, -16, 0, 22, 11, 30, 0x38bdf8));
+      stageGroup.add(createBISSymbol2D(42, 34, 0, false));
+      addBadge3D("Circles Left | Frustum Right", 58, 64, 0, "#cbd5e1", 10);
+    }
+
+    function create3DFrustum(x0, y0, z0, r1, r2, len, fillHex) {
+      const grp = new THREE.Group();
+      // CylinderGeometry aligns along Y by default; rotate Z by -90° so it lies horizontally along +X
+      const geom = new THREE.CylinderGeometry(r2, r1, len, 32, 1, false);
+      geom.rotateZ(-Math.PI / 2);
+      const mat = new THREE.MeshLambertMaterial({
+        color: fillHex,
+        transparent: true,
+        opacity: 0.88
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.copy(toThree(x0 + len * 0.5, y0, z0));
+      grp.add(mesh);
+
+      const edges = new THREE.EdgesGeometry(geom, 25);
+      const wire = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x0f172a }));
+      wire.position.copy(mesh.position);
+      grp.add(wire);
+      return grp;
+    }
+
+    function createBISSymbol2D(xStart, yCenter, z, isFirstAngle) {
+      const grp = new THREE.Group();
+      const rBig = 14, rSmall = 7, len = 23;
+      const fx = isFirstAngle ? xStart - 8 : xStart + 18;
+      const cx = isFirstAngle ? xStart + 34 : xStart - 3;
+
+      // Trapezoid (Frustum side view)
+      const trapPts = [
+        toThree(fx, yCenter - rBig, z),
+        toThree(fx + len, yCenter - rSmall, z),
+        toThree(fx + len, yCenter + rSmall, z),
+        toThree(fx, yCenter + rBig, z),
+        toThree(fx, yCenter - rBig, z)
+      ];
+      grp.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(trapPts),
+        new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 })
+      ));
+
+      // Concentric Circles
+      [rBig, rSmall].forEach(rad => {
+        const cPts = [];
+        for (let i = 0; i <= 48; i++) {
+          const a = (Math.PI * 2 * i) / 48;
+          cPts.push(toThree(cx + Math.cos(a) * rad, yCenter + Math.sin(a) * rad, z));
+        }
+        grp.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(cPts),
+          new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 })
+        ));
+      });
+
+      // Red Dashed Centerlines
+      const leftEnd = Math.min(fx, cx - rBig) - 4;
+      const rightEnd = Math.max(fx + len, cx + rBig) + 4;
+      grp.add(createDashedLine([leftEnd, yCenter, z], [rightEnd, yCenter, z], 0xf43f5e, 4, 3));
+      grp.add(createDashedLine([cx, yCenter - rBig - 4, z], [cx, yCenter + rBig + 4, z], 0xf43f5e, 4, 3));
+      return grp;
+    }
+
+    // ============================================================================
+    // SHARED GEOMETRY FOR 3D INVERTED-T (⊥) BLOCK (STAGES 7 & 8)
+    // ============================================================================
+    function addInvertedTGeometry(hpGrp, avpGrp = null, xHinge = 34) {
+      // 3D Inverted-T (⊥) Block
+      const b1 = createBoxPart(-62, -30, 18, 22, -12, 66, 0xc084fc);
+      const b2 = createBoxPart(-32, -74, 18, -8, -30, 44, 0xc084fc);
+      stageGroup.add(b1, b2);
+      dynamicObjMeshes.push(b1, b2);
+
+      // Front View (⊥) on V.P.
+      stageGroup.add(createPolygon2D([
+        [-62, -12, 1.5], [22, -12, 1.5], [22, -30, 1.5], [-8, -30, 1.5],
+        [-8, -74, 1.5], [-32, -74, 1.5], [-32, -30, 1.5], [-62, -30, 1.5]
+      ], 0x60a5fa, 0.90, [[[-32, -30, 1.5], [-8, -30, 1.5]]]));
+      addBadge3D("FRONT VIEW (⊥)", -20, -82, 2.5, "#93c5fd", 10.5);
+
+      // Top View on H.P.
+      hpGrp.add(createPolygon2D([
+        [-62, -1.5, 18], [22, -1.5, 18], [22, -1.5, 66], [-62, -1.5, 66]
+      ], 0x34d399, 0.88));
+      hpGrp.add(createPolygon2D([
+        [-32, -1.7, 18], [-8, -1.7, 18], [-8, -1.7, 44], [-32, -1.7, 44]
+      ], 0x10b981, 0.95));
+      addBadge3D("TOP VIEW", -20, -3, 74, "#6ee7b7", 10.5, hpGrp);
+
+      // Optional Left Side View on A.V.P. (Stage 8)
+      if (avpGrp) {
+        avpGrp.add(createPolygon2D([
+          [-1.5, -12, 18], [-1.5, -12, 66], [-1.5, -30, 66],
+          [-1.5, -30, 44], [-1.5, -74, 44], [-1.5, -74, 18]
+        ], 0xfbbf24, 0.90, [[[-1.5, -30, 18], [-1.5, -30, 44]]]));
+        addBadge3D("LEFT SIDE VIEW", -2, -82, 42, "#fde047", 10, avpGrp);
+      }
+    }
+
+    // ============================================================================
+    // STAGE 7: SEC 4.7(1 & 2) OBTAINING FRONT & TOP VIEWS (FIG. 6 & 7)
+    // ============================================================================
+    function buildStage7_FrontAndTopViews() {
+      const W = 82, H = 86, D = 82;
+
+      stageGroup.add(createPlaneQuad(
+        [-W, -H, 0], [W, -H, 0], [W, 0, 0], [-W, 0, 0],
+        0xfef9c3, 0.90, 0xeab308, 1
+      ));
+      addBadge3D("V.P.", W - 14, -H + 10, 2.5, "#fef08a", 11);
+
+      stageGroup.add(createSolidLine([-W - 12, 0, 0], [W + 12, 0, 0], 0xf43f5e));
+      addBadge3D("X", -W - 20, 0, 0, "#fb7185", 13);
+      addBadge3D("Y", W + 20, 0, 0, "#fb7185", 13);
+
+      const hpGrp = new THREE.Group();
+      hpGrp.add(createPlaneQuad(
+        [-W, 0, 0], [W, 0, 0], [W, 0, D], [-W, 0, D],
+        0xbae6fd, 0.90, 0x0284c7, 1
+      ));
+      addBadge3D("H.P.", W - 14, -3, D - 10, "#7dd3fc", 11, hpGrp);
+
+      addInvertedTGeometry(hpGrp, null);
+
+      const p3d = new THREE.Group();
+      [
+        [[-62, -12, 18], [-62, -12, 0]],
+        [[-62, -30, 18], [-62, -30, 0]],
+        [[-32, -74, 18], [-32, -74, 0]],
+        [[-8, -74, 18], [-8, -74, 0]],
+        [[22, -30, 18], [22, -30, 0]],
+        [[22, -12, 18], [22, -12, 0]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0x38bdf8)));
+      stageGroup.add(p3d);
+      dynamicProjectors3DGroup = p3d;
+
+      const pHP = new THREE.Group();
+      [
+        [[-62, -12, 18], [-62, 0, 18]],
+        [[-62, -12, 66], [-62, 0, 66]],
+        [[22, -12, 18], [22, 0, 18]],
+        [[22, -12, 66], [22, 0, 66]]
+      ].forEach(pair => pHP.add(createAnimatedProjector(pair[0], pair[1], 0x4ade80)));
+      hpGrp.add(pHP);
+      dynamicProjectorsHPGroup = pHP;
+
+      stageGroup.add(hpGrp);
+      dynamicHPGroup = hpGrp;
+
+      // 2D Vertical Alignment Projectors when unfolded
+      const p2d = new THREE.Group();
+      [-62, -32, -8, 22].forEach(xv => {
+        p2d.add(createDashedLine([xv, -12, 1.8], [xv, 18, 1.8], 0xf43f5e));
+      });
+      stageGroup.add(p2d);
+      dynamicProjectors2DGroup = p2d;
+    }
+
+    // ============================================================================
+    // STAGE 8: SEC 4.7(3) COMPLETE 3-VIEW PROJECTION + A.V.P. UNFOLDING (FIG. 8)
+    // ============================================================================
+    function buildStage8_CompleteThreeViews() {
+      const xLeft = -82, xHinge = 34, H = 86, D = 78, avpW = 78;
+
+      stageGroup.add(createPlaneQuad(
+        [xLeft, -H, 0], [xHinge, -H, 0], [xHinge, 0, 0], [xLeft, 0, 0],
+        0xfef9c3, 0.92, 0xeab308, 1
+      ));
+      addBadge3D("V.P.", xLeft + 14, -H + 10, 2.5, "#fef08a", 11);
+
+      stageGroup.add(createSolidLine([xLeft - 12, 0, 0], [xHinge + avpW + 8, 0, 0], 0xf43f5e));
+      addBadge3D("X", xLeft - 20, 0, 0, "#fb7185", 13);
+      addBadge3D("Y", xHinge + avpW + 15, 0, 0, "#fb7185", 13);
+
+      const hpGrp = new THREE.Group();
+      hpGrp.add(createPlaneQuad(
+        [xLeft, 0, 0], [xHinge, 0, 0], [xHinge, 0, D], [xLeft, 0, D],
+        0xbae6fd, 0.92, 0x0284c7, 1
+      ));
+      addBadge3D("H.P.", xHinge - 14, -3, D - 10, "#7dd3fc", 11, hpGrp);
+
+      const avpGrp = new THREE.Group();
+      avpGrp.position.set(xHinge, 0, 0);
+      avpGrp.add(createPlaneQuad(
+        [0, -H, 0], [0, -H, avpW], [0, 0, avpW], [0, 0, 0],
+        0xbbf7d0, 0.92, 0x16a34a, 1
+      ));
+      addBadge3D("A.V.P.", -2, -H + 10, avpW - 16, "#86efac", 11, avpGrp);
+
+      addInvertedTGeometry(hpGrp, avpGrp, xHinge);
+
+      const p3d = new THREE.Group();
+      [
+        [[-62, -30, 18], [-62, -30, 0]],
+        [[-32, -74, 18], [-32, -74, 0]],
+        [[-8, -74, 18], [-8, -74, 0]],
+        [[22, -30, 18], [22, -30, 0]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0x38bdf8)));
+
+      [
+        [[-8, -74, 18], [xHinge, -74, 18]],
+        [[-8, -74, 44], [xHinge, -74, 44]],
+        [[22, -30, 66], [xHinge, -30, 66]],
+        [[22, -12, 66], [xHinge, -12, 66]]
+      ].forEach(pair => p3d.add(createAnimatedProjector(pair[0], pair[1], 0xfacc15)));
+      stageGroup.add(p3d);
+      dynamicProjectors3DGroup = p3d;
+
+      const pHP = new THREE.Group();
+      [
+        [[-62, -12, 66], [-62, 0, 66]],
+        [[-32, -12, 18], [-32, 0, 18]],
+        [[22, -12, 66], [22, 0, 66]]
+      ].forEach(pair => pHP.add(createAnimatedProjector(pair[0], pair[1], 0x4ade80)));
+      hpGrp.add(pHP);
+      dynamicProjectorsHPGroup = pHP;
+
+      stageGroup.add(hpGrp);
+      stageGroup.add(avpGrp);
+      dynamicHPGroup = hpGrp;
+      dynamicAVPGroup = avpGrp;
+
+      // 2D Alignment & 45° Miter Transfer Lines when unfolded
+      const p2d = new THREE.Group();
+      [-62, -32, -8, 22].forEach(xv => {
+        p2d.add(createDashedLine([xv, -12, 1.8], [xv, 18, 1.8], 0xf43f5e));
+      });
+      [-74, -30, -12].forEach(yv => {
+        p2d.add(createDashedLine([22, yv, 1.8], [xHinge + 18, yv, 1.8], 0xf43f5e));
+      });
+      p2d.add(createDashedLine([xHinge, 0, 1.8], [xHinge + 72, 72, 1.8], 0xfacc15, 4, 3));
+      [18, 44, 66].forEach(dVal => {
+        p2d.add(createDashedLine([22, dVal, 1.8], [xHinge + dVal, dVal, 1.8], 0xfacc15));
+        p2d.add(createDashedLine([xHinge + dVal, dVal, 1.8], [xHinge + dVal, -12, 1.8], 0xfacc15));
+      });
+      stageGroup.add(p2d);
+      dynamicProjectors2DGroup = p2d;
+    }
+
+    // ============================================================================
+    // STAGE SWITCHING & HUD SYNCHRONIZATION
+    // ============================================================================
+    function switchToStage(newStage) {
+      stage = newStage;
+      unfold = 0.0;
+      targetUnfold = 0.0;
+      autoUnfold = false;
+      rotX = -0.40;
+      rotY = (stage === 5) ? 0.54 : 0.48;
+
+      clearStage();
+
+      switch (stage) {
+        case 1: buildStage1_Basics(); break;
+        case 2: buildStage2_Planes(); break;
+        case 3: buildStage3_FourQuadrants(); break;
+        case 4: buildStage4_FirstAngle3D(); break;
+        case 5: buildStage5_ThirdAngle3D(); break;
+        case 6: buildStage6_BISSymbols(); break;
+        case 7: buildStage7_FrontAndTopViews(); break;
+        case 8: buildStage8_CompleteThreeViews(); break;
+      }
+
+      // Update Top Explanation Card
+      document.getElementById('stage-title').textContent = `STAGE ${stage}/${TOTAL_STAGES}: ${STAGE_META[stage].title}`;
+      document.getElementById('stage-desc').textContent = STAGE_META[stage].desc;
+
+      // Update Stage Pill Buttons
+      const pillButtons = document.querySelectorAll('#stage-pills button');
+      pillButtons.forEach((btn, idx) => {
+        const active = (idx + 1 === stage);
+        btn.className = active
+          ? "h-8 sm:h-9 rounded-lg bg-sky-600 border border-sky-300 text-white font-bold text-xs sm:text-sm shadow transition"
+          : "h-8 sm:h-9 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-xs sm:text-sm shadow transition";
+      });
+
+      // Toggle Unfold Row Visibility
+      const unfoldRow = document.getElementById('unfold-row');
+      if (hasUnfoldFeature(stage)) {
+        unfoldRow.classList.remove('hidden');
+        updateUnfoldUI(0);
+      } else {
+        unfoldRow.classList.add('hidden');
+      }
+    }
+
+    function updateUnfoldUI(val) {
+      document.getElementById('unfold-slider').value = val;
+      document.getElementById('unfold-fill').style.width = `calc(${val * 100}% - 4px)`;
+      document.getElementById('unfold-label').textContent = `Drag to Unfold Planes: ${Math.round(val * 90)}°`;
+
+      const autoBtn = document.getElementById('btn-auto');
+      if (autoUnfold) {
+        autoBtn.textContent = "Stop Auto";
+        autoBtn.className = "h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-rose-700 hover:bg-rose-600 active:scale-95 border border-rose-300/60 text-white font-semibold text-xs sm:text-sm shadow-lg whitespace-nowrap transition";
+      } else {
+        autoBtn.textContent = "Auto 90°";
+        autoBtn.className = "h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-amber-700 hover:bg-amber-600 active:scale-95 border border-amber-300/50 text-white font-semibold text-xs sm:text-sm shadow-lg whitespace-nowrap transition";
+      }
+    }
+
+    function buildStagePills() {
+      const container = document.getElementById('stage-pills');
+      for (let i = 1; i <= TOTAL_STAGES; i++) {
+        const btn = document.createElement('button');
+        btn.textContent = String(i);
+        btn.setAttribute('aria-label', `Stage ${i}`);
+        btn.addEventListener('click', () => switchToStage(i));
+        container.appendChild(btn);
+      }
+    }
+
+    function bindUIEvents() {
+      document.getElementById('btn-prev').addEventListener('click', () => {
+        switchToStage(stage === 1 ? TOTAL_STAGES : stage - 1);
+      });
+      document.getElementById('btn-next').addEventListener('click', () => {
+        switchToStage(stage === TOTAL_STAGES ? 1 : stage + 1);
+      });
+
+      const projBtn = document.getElementById('btn-projectors');
+      projBtn.addEventListener('click', () => {
+        showProjectors = !showProjectors;
+        projBtn.textContent = `Projectors: ${showProjectors ? 'ON' : 'OFF'}`;
+        projBtn.className = showProjectors
+          ? "col-span-6 h-11 sm:h-12 rounded-xl bg-green-700/95 hover:bg-green-600 active:scale-95 border border-green-300/60 text-white font-bold text-xs sm:text-sm shadow-lg transition"
+          : "col-span-6 h-11 sm:h-12 rounded-xl bg-slate-600/95 hover:bg-slate-500 active:scale-95 border border-slate-300/50 text-white font-bold text-xs sm:text-sm shadow-lg transition";
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        zoom = THREE.MathUtils.clamp(zoom + 0.16, 0.5, 2.3);
+        updateCameraScale();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        zoom = THREE.MathUtils.clamp(zoom - 0.16, 0.5, 2.3);
+        updateCameraScale();
+      });
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        rotX = -0.40;
+        rotY = (stage === 5) ? 0.54 : 0.48;
+        zoom = 1.0;
+        updateCameraScale();
+      });
+
+      const slider = document.getElementById('unfold-slider');
+      slider.addEventListener('input', (e) => {
+        autoUnfold = false;
+        targetUnfold = parseFloat(e.target.value);
+        updateUnfoldUI(targetUnfold);
+      });
+
+      document.getElementById('btn-auto').addEventListener('click', () => {
+        autoUnfold = !autoUnfold;
+        if (autoUnfold) {
+          autoTimer = Math.acos(1.0 - 2.0 * THREE.MathUtils.clamp(unfold, 0, 1));
+        }
+        updateUnfoldUI(unfold);
+      });
+    }
+
+    // ============================================================================
+    // TOUCH & MOUSE ORBIT + PINCH ZOOM CONTROLS
+    // ============================================================================
+    function bindPointerGestures(domEl) {
+      let isDragging = false;
+      let prevX = 0, prevY = 0;
+      let initialPinchDist = 0;
+      let initialPinchZoom = 1.0;
+
+      // Mouse Events
+      domEl.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        rotY += (e.clientX - prevX) * 0.009;
+        rotX = THREE.MathUtils.clamp(rotX + (e.clientY - prevY) * 0.009, -Math.PI * 0.48, Math.PI * 0.48);
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      // Mouse Wheel Zoom
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoom = THREE.MathUtils.clamp(zoom - e.deltaY * 0.001, 0.5, 2.3);
+        updateCameraScale();
+      }, { passive: false });
+
+      // Touch Events (1-finger orbit + 2-finger pinch zoom)
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          prevX = e.touches[0].clientX;
+          prevY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          initialPinchDist = Math.hypot(dx, dy);
+          initialPinchZoom = zoom;
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          const tx = e.touches[0].clientX;
+          const ty = e.touches[0].clientY;
+          rotY += (tx - prevX) * 0.01;
+          rotX = THREE.MathUtils.clamp(rotX + (ty - prevY) * 0.01, -Math.PI * 0.48, Math.PI * 0.48);
+          prevX = tx;
+          prevY = ty;
+        } else if (e.touches.length === 2 && initialPinchDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          zoom = THREE.MathUtils.clamp(initialPinchZoom * (dist / initialPinchDist), 0.5, 2.3);
+          updateCameraScale();
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchend', () => {
+        isDragging = false;
+      });
+    }
+
+    // ============================================================================
+    // MAIN ANIMATION LOOP
+    // ============================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Continuous 3D projection ray pulse
+      projPulse = (projPulse + 0.016) % 1.0;
+
+      // Update 90-degree plane unfolding animation
+      if (autoUnfold && hasUnfoldFeature(stage)) {
+        autoTimer += 0.024;
+        targetUnfold = 0.5 - 0.5 * Math.cos(autoTimer);
+        updateUnfoldUI(unfold);
+      }
+      unfold = THREE.MathUtils.lerp(unfold, targetUnfold, 0.14);
+      if (hasUnfoldFeature(stage) && !autoUnfold && Math.abs(unfold - targetUnfold) > 0.002) {
+        updateUnfoldUI(unfold);
+      }
+
+      // Apply 3D Orbit Rotation (Processing rotX/rotY inverted for Three.js Y-up)
+      rootGroup.rotation.x = -rotX;
+      rootGroup.rotation.y = rotY;
+
+      // Update Animated Pulse Dots along Projectors & Rays
+      dynamicPulseDots.forEach(item => {
+        item.mesh.position.lerpVectors(item.start, item.end, projPulse);
+      });
+
+      // Update Unfolding Hinges (H.P. & A.V.P.) & Projector Visibility
+      const ang = unfold * (Math.PI * 0.5);
+      if (dynamicHPGroup) {
+        dynamicHPGroup.rotation.x = ang; // Swings H.P. 90° around X-Y
+      }
+      if (dynamicAVPGroup) {
+        dynamicAVPGroup.rotation.y = ang; // Swings A.V.P. 90° around hinge
+      }
+
+      // Fade 3D solid block softly when flattened into 2D orthographic sheet
+      if (dynamicObjMeshes.length > 0) {
+        const objOpacity = THREE.MathUtils.lerp(1.0, 0.15, unfold);
+        dynamicObjMeshes.forEach(grp => {
+          grp.userData.materials.forEach(mat => {
+            mat.transparent = objOpacity < 0.99;
+            mat.opacity = objOpacity;
+          });
+        });
+      }
+
+      // Toggle Projectors ON/OFF across 3D, H.P., and 2D alignment groups
+      if (dynamicProjectors3DGroup) {
+        dynamicProjectors3DGroup.visible = showProjectors && (unfold < 0.85);
+      }
+      if (dynamicProjectorsHPGroup) {
+        dynamicProjectorsHPGroup.visible = showProjectors && (unfold < 0.25);
+      }
+      if (dynamicProjectors2DGroup) {
+        dynamicProjectors2DGroup.visible = showProjectors && (unfold > 0.68);
+      }
+
+      renderer.render(scene, camera);
+      updateBillboardLabels();
+    }
+
+    // Project 3D anchor coordinates onto 2D screen space for crisp HUD badges
+    function updateBillboardLabels() {
+      const halfW = window.innerWidth * 0.5;
+      const halfH = window.innerHeight * 0.5;
+      const tempVec = new THREE.Vector3();
+
+      activeBadges.forEach(badge => {
+        badge.anchor.getWorldPosition(tempVec);
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          badge.el.style.display = 'none';
+        } else {
+          badge.el.style.display = 'block';
+          const sx = (tempVec.x * halfW) + halfW;
+          const sy = -(tempVec.y * halfH) + halfH;
+          badge.el.style.left = `${sx.toFixed(1)}px`;
+          badge.el.style.top = `${sy.toFixed(1)}px`;
+        }
+      });
+    }
+
+    window.addEventListener('load', init);
+  </script>
+</body>
+</html>
+```
